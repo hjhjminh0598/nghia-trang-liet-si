@@ -103,6 +103,77 @@ export default function Home() {
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const backToVillageList = () => {
+    setSelectedVillage(null);
+    setSelectedGrave(null);
+    setListModalOpen(false);
+    setSearchModalOpen(false);
+    setMobileMenuOpen(false);
+    setFilters({ keyword: '', area: '', row: '', col: '' });
+  };
+
+  // Initialize view state in browser history
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const currentState = window.history.state || {};
+    if (currentState.appView !== 'villages' && currentState.appView !== 'graves') {
+      window.history.replaceState({ ...currentState, appView: 'villages' }, '');
+    }
+  }, []);
+
+  // Sync UI state to browser history so back button returns from graves to villages
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const currentState = window.history.state || {};
+    if (selectedVillage) {
+      if (currentState.appView === 'graves') {
+        window.history.replaceState(
+          { ...currentState, appView: 'graves', villageId: selectedVillage.id },
+          ''
+        );
+      } else {
+        window.history.pushState(
+          { ...currentState, appView: 'graves', villageId: selectedVillage.id },
+          ''
+        );
+      }
+      return;
+    }
+
+    if (currentState.appView !== 'villages') {
+      window.history.replaceState({ ...currentState, appView: 'villages' }, '');
+    }
+  }, [selectedVillage]);
+
+  // Handle browser back/forward navigation between villages view and graves view
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const nextView = event.state?.appView;
+      const villageId = event.state?.villageId;
+
+      if (nextView === 'graves') {
+        if (!selectedVillage && villageId) {
+          const village = villages.find((v) => v.id === villageId);
+          if (village) {
+            setSelectedVillage(village);
+          }
+        }
+        return;
+      }
+
+      if (selectedVillage) {
+        backToVillageList();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [selectedVillage, villages]);
+
   // Fetch villages on mount
   useEffect(() => {
     fetchVillages();
