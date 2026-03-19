@@ -14,6 +14,7 @@ interface Grave {
   id: string;
   villageId: string;
   name: string;
+  displayName?: string;
   birthYear?: string;
   hometown?: string;
   position?: string;
@@ -24,6 +25,8 @@ interface Grave {
   row?: number;
   col?: number;
   description?: string;
+  hidden?: boolean;
+  isAutoFilled?: boolean;
 }
 
 interface AreaConfig {
@@ -51,7 +54,7 @@ export default function AdminPage() {
     try {
       setLoading(true);
       const [gravesResponse, areasResponse] = await Promise.all([
-        fetch(`/api/graves?villageId=${villageId}`),
+        fetch(`/api/graves?villageId=${villageId}&includeHidden=true`),
         fetch(`/api/areas?villageId=${villageId}`)
       ]);
       
@@ -120,7 +123,7 @@ export default function AdminPage() {
     const keyword = searchTerm.toLowerCase();
     setFilteredGraves(
       graves.filter((grave) =>
-        grave.name.toLowerCase().includes(keyword) ||
+        (grave.name || grave.displayName || '').toLowerCase().includes(keyword) ||
         grave.area?.includes(keyword)
       )
     );
@@ -265,7 +268,9 @@ export default function AdminPage() {
                     </div>
 
                     <p className="text-gray-600 mt-3 text-sm sm:text-base">
-                      Tổng số liệt sỹ: <span className="font-semibold">{graves.length}</span>
+                      Tổng số ô mộ: <span className="font-semibold">{graves.length}</span>
+                      <span className="mx-2">•</span>
+                      Đang ẩn: <span className="font-semibold text-amber-700">{graves.filter((g) => g.hidden).length}</span>
                     </p>
                   </div>
 
@@ -335,7 +340,9 @@ export default function AdminPage() {
                     </div>
 
                     <p className="text-gray-600 mt-3 text-sm sm:text-base">
-                      Tổng số liệt sỹ: <span className="font-semibold">{filteredGraves.length}</span>
+                      Tổng số ô mộ: <span className="font-semibold">{filteredGraves.length}</span>
+                      <span className="mx-2">•</span>
+                      Đang ẩn: <span className="font-semibold text-amber-700">{filteredGraves.filter((g) => g.hidden).length}</span>
                     </p>
                   </div>
 
@@ -354,18 +361,23 @@ export default function AdminPage() {
                               onClick={() => setSelectedGrave(grave)}
                               className="hover:shadow-lg transition-all duration-200 overflow-hidden h-20 sm:h-24 flex flex-col justify-center items-center cursor-pointer group p-1.5 sm:p-2 border-2 border-white"
                               style={{
-                                backgroundColor: '#66A1D1',
+                                backgroundColor: grave.hidden ? '#9CA3AF' : '#66A1D1',
                                 animation: 'slideUp 0.6s ease-out',
                                 animationDelay: `${index * 0.02}s`,
                                 animationFillMode: 'both',
                               }}
                             >
                               <div className="text-[10px] sm:text-xs font-bold text-black leading-tight text-center line-clamp-2">
-                                {grave.name}
+                                {grave.name || grave.displayName || 'Ô trống'}
                               </div>
                               {grave.birthYear && (
                                 <div className="text-[8px] sm:text-[10px] text-black mt-0.5 text-center">
                                   {grave.birthYear}
+                                </div>
+                              )}
+                              {grave.hidden && (
+                                <div className="text-[8px] sm:text-[10px] font-semibold text-white bg-black/40 px-1.5 py-0.5 rounded mt-1">
+                                  ĐÃ ẨN
                                 </div>
                               )}
                             </button>

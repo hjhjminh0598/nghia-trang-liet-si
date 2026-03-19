@@ -19,6 +19,7 @@ interface Grave {
   row?: number;
   col?: number;
   description?: string;
+  hidden?: boolean;
 }
 
 interface UpdateRequest {
@@ -75,7 +76,7 @@ export async function PUT(request: NextRequest) {
     // Fetch all graves to find the row number
     const sheetsResponse = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: `${villageId}!A1:J1000`,
+      range: `${villageId}!A1:K1000`,
     });
 
     const rows = sheetsResponse.data.values;
@@ -106,7 +107,7 @@ export async function PUT(request: NextRequest) {
     }
 
     // Prepare the row data with updated values
-    // Columns: Khu, Hàng số, Mộ số, Tên sĩ, Ngày sinh, Quê quán, Chức vụ, Ngày nhập ngũ, Ngày hy sinh, Nơi hy sinh
+    // Columns: Khu, Hàng số, Mộ số, Tên sĩ, Ngày sinh, Quê quán, Chức vụ, Ngày nhập ngũ, Ngày hy sinh, Nơi hy sinh, Ẩn
     const updatedRow = [
       grave.area || '',
       grave.row ?? '',
@@ -118,13 +119,14 @@ export async function PUT(request: NextRequest) {
       grave.enlistmentDate || '',
       grave.deathDate || '',
       grave.deathPlace || '',
+      grave.hidden ? '1' : '',
     ];
 
     if (graveRowIndex !== -1) {
       // Row exists, update it
       await sheets.spreadsheets.values.update({
         spreadsheetId,
-        range: `${villageId}!A${graveRowIndex}:J${graveRowIndex}`,
+        range: `${villageId}!A${graveRowIndex}:K${graveRowIndex}`,
         valueInputOption: 'RAW',
         requestBody: {
           values: [updatedRow],
@@ -134,7 +136,7 @@ export async function PUT(request: NextRequest) {
       // Row doesn't exist, append new row
       await sheets.spreadsheets.values.append({
         spreadsheetId,
-        range: `${villageId}!A:J`,
+        range: `${villageId}!A:K`,
         valueInputOption: 'RAW',
         requestBody: {
           values: [updatedRow],

@@ -72,6 +72,7 @@ interface GraveInfo {
   id: string;
   villageId: string;
   name: string;
+  displayName?: string;
   row: number;
   col: number;
   birthYear?: string;
@@ -81,6 +82,8 @@ interface GraveInfo {
   deathDate?: string;
   deathPlace?: string;
   area?: string;
+  hidden?: boolean;
+  isAutoFilled?: boolean;
 }
 
 export default function Home() {
@@ -88,6 +91,7 @@ export default function Home() {
   const [selectedVillage, setSelectedVillage] = useState<Village | null>(null);
   const [graves, setGraves] = useState<GraveInfo[]>([]);
   const [filteredGraves, setFilteredGraves] = useState<GraveInfo[]>([]);
+  const [hiddenGraveSlots, setHiddenGraveSlots] = useState<string[]>([]);
   const [selectedGrave, setSelectedGrave] = useState<GraveInfo | null>(null);
   const [areas, setAreas] = useState<AreaConfig[]>([]);
   const [loading, setLoading] = useState(true);
@@ -245,24 +249,23 @@ export default function Home() {
   };
 
   const fetchGraves = async (villageId: string) => {
-    // Check cache first (5 minutes)
-    const cacheKey = `graves_${villageId}`;
-    const cachedData = CacheManager.get(cacheKey);
-    if (cachedData) {
-      setGraves(cachedData);
-      return;
-    }
-
     try {
-      const response = await fetch(`/api/graves?villageId=${villageId}`);
+      const response = await fetch(`/api/graves?villageId=${villageId}&includeHidden=true`);
       const data = await response.json();
 
       if (data.error) {
         setError(data.error);
       } else {
-        const gravesData = data.data || [];
-        setGraves(gravesData);
-        CacheManager.set(cacheKey, gravesData, 0); // Cache disabled - 0 minutes
+        const allGravesData: GraveInfo[] = data.data || [];
+        const visibleGravesData = allGravesData.filter(
+          (grave) => !grave.hidden && !grave.isAutoFilled
+        );
+        const hiddenSlots = allGravesData
+          .filter((grave) => grave.hidden && grave.area && grave.row && grave.col)
+          .map((grave) => `${grave.area}|${grave.row}|${grave.col}`);
+
+        setGraves(visibleGravesData);
+        setHiddenGraveSlots(hiddenSlots);
       }
     } catch (err) {
       setError('Lỗi khi tải dữ liệu ô mộ');
@@ -365,6 +368,7 @@ export default function Home() {
               onSelectGrave={setSelectedGrave}
               villageId={selectedVillage?.id || ''}
               areas={areas}
+              hiddenGraveSlots={hiddenGraveSlots}
             />
           </div>
         </div>

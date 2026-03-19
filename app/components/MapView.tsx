@@ -11,6 +11,8 @@ interface MapViewProps {
   onSelectGrave: (grave: any) => void;
   villageId: string;
   areas?: AreaConfig[];
+  hideEmptySlots?: boolean;
+  hiddenGraveSlots?: string[];
 }
 
 export default function MapView({
@@ -18,7 +20,11 @@ export default function MapView({
   onSelectGrave,
   villageId,
   areas = [],
+  hideEmptySlots = false,
+  hiddenGraveSlots = [],
 }: MapViewProps) {
+  const hiddenSlotSet = new Set(hiddenGraveSlots);
+
   // Group graves by area (khu)
   const gravesByArea = graves.reduce((acc: Record<string, any[]>, grave) => {
     const area = grave.area || 'Khác';
@@ -126,29 +132,56 @@ export default function MapView({
                         >
                           {Array.from({ length: numCols }, (_, i) => i + 1).map((colNum, colIndex) => {
                             const grave = graveMap.get(colNum);
+                            const slotKey = `${areaName}|${rowNum}|${colNum}`;
                             
-                            if (grave && grave.name) {
+                            if (grave) {
+                              const displayName = grave.name || grave.displayName || 'Ô trống';
                               return (
                                 <button
                                   key={`${areaName}-${rowNum}-${colNum}`}
                                   onClick={() => onSelectGrave(grave)}
                                   className="hover:shadow-md transition-all duration-200 border-2 border-white p-1 sm:p-1.5 md:p-2 cursor-pointer text-center h-14 sm:h-16 md:h-24 flex flex-col justify-center items-center"
                                   style={{
-                                    backgroundColor: '#66A1D1',
+                                    backgroundColor: grave.hidden ? '#9CA3AF' : '#66A1D1',
                                     animation: 'scaleIn 0.5s ease-out',
                                     animationDelay: `${0.3 + areaIndex * 0.1 + (rowIndex * numCols + colIndex) * 0.03}s`,
                                     animationFillMode: 'both',
                                   }}
                                 >
                                   <div className="text-[8px] sm:text-[10px] md:text-xs font-bold text-black leading-tight break-words overflow-hidden">
-                                    {grave.name}
+                                    {displayName}
                                   </div>
                                   <div className="text-[6px] sm:text-[8px] md:text-[10px] text-black mt-0.5">
                                     {grave.birthYear && <div>{grave.birthYear}</div>}
                                   </div>
+                                  {grave.hidden && (
+                                    <div className="text-[6px] sm:text-[8px] md:text-[9px] font-semibold text-white bg-black/40 px-1 py-0.5 rounded mt-0.5">
+                                      ĐÃ ẨN
+                                    </div>
+                                  )}
                                 </button>
                               );
                             } else {
+                              if (hiddenSlotSet.has(slotKey)) {
+                                return (
+                                  <div
+                                    key={`${areaName}-${rowNum}-${colNum}-hidden`}
+                                    className="h-14 sm:h-16 md:h-24"
+                                    style={{ visibility: 'hidden' }}
+                                  />
+                                );
+                              }
+
+                              if (hideEmptySlots) {
+                                return (
+                                  <div
+                                    key={`${areaName}-${rowNum}-${colNum}-empty-hidden`}
+                                    className="h-14 sm:h-16 md:h-24"
+                                    style={{ visibility: 'hidden' }}
+                                  />
+                                );
+                              }
+
                               // Empty grave slot - also clickable
                               return (
                                 <button
@@ -161,6 +194,8 @@ export default function MapView({
                                       col: colNum,
                                       villageId,
                                       name: '',
+                                      displayName: `Ô trống Khu ${areaName} - Hàng ${rowNum} - Mộ ${colNum}`,
+                                      isAutoFilled: true,
                                     })
                                   }
                                   className="border-2 border-white p-1 h-14 sm:h-16 md:h-24 transition-colors"

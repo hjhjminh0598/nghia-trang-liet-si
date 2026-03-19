@@ -6,6 +6,7 @@ interface Grave {
   id: string;
   villageId: string;
   name: string;
+  displayName?: string;
   birthYear?: string;
   hometown?: string;
   position?: string;
@@ -16,6 +17,8 @@ interface Grave {
   row?: number;
   col?: number;
   description?: string;
+  hidden?: boolean;
+  isAutoFilled?: boolean;
 }
 
 interface GraveEditModalProps {
@@ -32,6 +35,7 @@ export default function GraveEditModal({
   onUpdate,
 }: GraveEditModalProps) {
   const [formData, setFormData] = useState<Grave>(grave);
+  const isNameRequired = !formData.hidden;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -49,6 +53,14 @@ export default function GraveEditModal({
     setFormData((prev) => ({
       ...prev,
       [name]: value ? parseInt(value) : undefined,
+    }));
+  };
+
+  const handleHiddenChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { checked } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      hidden: checked,
     }));
   };
 
@@ -147,7 +159,8 @@ export default function GraveEditModal({
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
-                    required
+                    required={isNameRequired}
+                    placeholder={grave.displayName || 'Nhập tên liệt sỹ'}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
@@ -299,6 +312,24 @@ export default function GraveEditModal({
                   placeholder="Nhập tiểu sử của liệt sỹ..."
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                 ></textarea>
+              </div>
+
+              {/* Hidden Toggle */}
+              <div className="border border-amber-200 bg-amber-50 rounded-lg p-4">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.hidden)}
+                    onChange={handleHiddenChange}
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">Ẩn ô mộ khỏi trang tra cứu</p>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Khi bật, ô mộ này vẫn thấy trong Admin nhưng sẽ không hiển thị ở trang người dùng.
+                    </p>
+                  </div>
+                </label>
               </div>
 
               {/* Buttons */}
