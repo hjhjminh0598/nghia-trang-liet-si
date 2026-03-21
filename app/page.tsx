@@ -72,6 +72,7 @@ interface GraveInfo {
   id: string;
   villageId: string;
   name: string;
+  displayName?: string;
   row: number;
   col: number;
   birthYear?: string;
@@ -81,6 +82,8 @@ interface GraveInfo {
   deathDate?: string;
   deathPlace?: string;
   area?: string;
+  hidden?: boolean;
+  isAutoFilled?: boolean;
 }
 
 export default function Home() {
@@ -88,6 +91,7 @@ export default function Home() {
   const [selectedVillage, setSelectedVillage] = useState<Village | null>(null);
   const [graves, setGraves] = useState<GraveInfo[]>([]);
   const [filteredGraves, setFilteredGraves] = useState<GraveInfo[]>([]);
+  const [hiddenGraveSlots, setHiddenGraveSlots] = useState<string[]>([]);
   const [selectedGrave, setSelectedGrave] = useState<GraveInfo | null>(null);
   const [areas, setAreas] = useState<AreaConfig[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,6 +106,77 @@ export default function Home() {
   const [listModalOpen, setListModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const backToVillageList = () => {
+    setSelectedVillage(null);
+    setSelectedGrave(null);
+    setListModalOpen(false);
+    setSearchModalOpen(false);
+    setMobileMenuOpen(false);
+    setFilters({ keyword: '', area: '', row: '', col: '' });
+  };
+
+  // Initialize view state in browser history
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const currentState = window.history.state || {};
+    if (currentState.appView !== 'villages' && currentState.appView !== 'graves') {
+      window.history.replaceState({ ...currentState, appView: 'villages' }, '');
+    }
+  }, []);
+
+  // Sync UI state to browser history so back button returns from graves to villages
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const currentState = window.history.state || {};
+    if (selectedVillage) {
+      if (currentState.appView === 'graves') {
+        window.history.replaceState(
+          { ...currentState, appView: 'graves', villageId: selectedVillage.id },
+          ''
+        );
+      } else {
+        window.history.pushState(
+          { ...currentState, appView: 'graves', villageId: selectedVillage.id },
+          ''
+        );
+      }
+      return;
+    }
+
+    if (currentState.appView !== 'villages') {
+      window.history.replaceState({ ...currentState, appView: 'villages' }, '');
+    }
+  }, [selectedVillage]);
+
+  // Handle browser back/forward navigation between villages view and graves view
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const nextView = event.state?.appView;
+      const villageId = event.state?.villageId;
+
+      if (nextView === 'graves') {
+        if (!selectedVillage && villageId) {
+          const village = villages.find((v) => v.id === villageId);
+          if (village) {
+            setSelectedVillage(village);
+          }
+        }
+        return;
+      }
+
+      if (selectedVillage) {
+        backToVillageList();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [selectedVillage, villages]);
 
   // Fetch villages on mount
   useEffect(() => {
@@ -174,24 +249,23 @@ export default function Home() {
   };
 
   const fetchGraves = async (villageId: string) => {
-    // Check cache first (5 minutes)
-    const cacheKey = `graves_${villageId}`;
-    const cachedData = CacheManager.get(cacheKey);
-    if (cachedData) {
-      setGraves(cachedData);
-      return;
-    }
-
     try {
-      const response = await fetch(`/api/graves?villageId=${villageId}`);
+      const response = await fetch(`/api/graves?villageId=${villageId}&includeHidden=true`);
       const data = await response.json();
 
       if (data.error) {
         setError(data.error);
       } else {
-        const gravesData = data.data || [];
-        setGraves(gravesData);
-        CacheManager.set(cacheKey, gravesData, 0); // Cache disabled - 0 minutes
+        const allGravesData: GraveInfo[] = data.data || [];
+        const visibleGravesData = allGravesData.filter(
+          (grave) => !grave.hidden && !grave.isAutoFilled
+        );
+        const hiddenSlots = allGravesData
+          .filter((grave) => grave.hidden && grave.area && grave.row && grave.col)
+          .map((grave) => `${grave.area}|${grave.row}|${grave.col}`);
+
+        setGraves(visibleGravesData);
+        setHiddenGraveSlots(hiddenSlots);
       }
     } catch (err) {
       setError('Lỗi khi tải dữ liệu ô mộ');
@@ -294,6 +368,7 @@ export default function Home() {
               onSelectGrave={setSelectedGrave}
               villageId={selectedVillage?.id || ''}
               areas={areas}
+              hiddenGraveSlots={hiddenGraveSlots}
             />
           </div>
         </div>

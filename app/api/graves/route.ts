@@ -8,6 +8,8 @@ export const revalidate = 0; // Tắt cache để cập nhật realtime
 export async function GET(request: NextRequest) {
   try {
     const villageId = request.nextUrl.searchParams.get('villageId');
+    const includeHiddenParam = request.nextUrl.searchParams.get('includeHidden');
+    const includeHidden = includeHiddenParam === 'true' || includeHiddenParam === '1';
 
     if (!villageId) {
       return NextResponse.json(
@@ -43,10 +45,15 @@ export async function GET(request: NextRequest) {
 
     const sheets = google.sheets({ version: 'v4', auth });
 
+    const parseHiddenValue = (value: string | undefined) => {
+      const normalized = String(value || '').trim().toLowerCase();
+      return ['1', 'true', 'x', 'hidden', 'yes'].includes(normalized);
+    };
+
     // Fetch graves from the specific village sheet
     const sheetsResponse = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: `${villageId}!A1:J1000`,
+      range: `${villageId}!A1:K1000`,
     });
 
     const rows = sheetsResponse.data.values;
@@ -58,26 +65,46 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Expected columns: Khu, Hàng số, Mộ số, Tên sĩ, Ngày sinh, Quê quán, Chức vụ, Ngày nhập ngũ, Ngày hy sinh, Nơi hy sinh
+    // Expected columns: Khu, Hàng số, Mộ số, Tên sĩ, Ngày sinh, Quê quán, Chức vụ, Ngày nhập ngũ, Ngày hy sinh, Nơi hy sinh, Ẩn
     const data = rows
       .slice(1) // Skip header row
-      .filter((row) => row[3]) // Filter rows with name (column D)
       .map((row, index) => {
+        const area = String(row[0] || '').trim();
+        const rowNumber = parseInt(String(row[1] || '').trim()) || 0;
+        const colNumber = parseInt(String(row[2] || '').trim()) || 0;
+        const name = String(row[3] || '').trim();
+        const hidden = parseHiddenValue(row[10]);
+
+        const hasName = Boolean(name);
+        const hasSlotInfo = Boolean(area) && rowNumber > 0 && colNumber > 0;
+        const isAutoFilled = !hasName && hasSlotInfo;
+
+        if (!hasName && !hasSlotInfo && !hidden) {
+          return null;
+        }
+
         return {
-          id: `${villageId}-${index}`,
+          id: `${villageId}-${index + 2}`,
           villageId: villageId,
-          name: row[3] || 'Chưa xác định',
+          name,
+          displayName: hasName
+            ? name
+            : `Ô trống Khu ${area} - Hàng ${rowNumber} - Mộ ${colNumber}`,
           birthYear: row[4] || '',
           hometown: row[5] || '',
           position: row[6] || '',
           enlistmentDate: row[7] || '',
           deathDate: row[8] || '',
           deathPlace: row[9] || '',
-          area: row[0] || '',
-          row: parseInt(row[1]) || 0,
-          col: parseInt(row[2]) || 0,
+          area,
+          row: rowNumber,
+          col: colNumber,
+          hidden,
+          isAutoFilled,
         };
-      });
+      })
+      .filter((grave) => Boolean(grave))
+      .filter((grave) => includeHidden || !grave.hidden);
 
     const response = NextResponse.json({
       success: true,
